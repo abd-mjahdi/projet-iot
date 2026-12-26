@@ -4,9 +4,11 @@ import {
   getAlerts,
   getCurrent,
   getMesures,
+  getPhotos,
   getPlant,
   getPredictions,
   getStats,
+  getVision,
 } from '../api.js';
 import AlertsList from '../components/AlertsList.jsx';
 import Charts from '../components/Charts.jsx';
@@ -15,9 +17,11 @@ import ErrorState, { InlineError } from '../components/ErrorState.jsx';
 import { LeafMark } from '../components/LeafIcon.jsx';
 import LiveCamera from '../components/LiveCamera.jsx';
 import MetricCard from '../components/MetricCard.jsx';
+import PhotoGallery from '../components/PhotoGallery.jsx';
 import PredictionsCard from '../components/PredictionsCard.jsx';
 import StatsRow from '../components/StatsRow.jsx';
 import StatusPill from '../components/StatusPill.jsx';
+import VisionCard from '../components/VisionCard.jsx';
 import { usePoll } from '../hooks.js';
 import {
   asArray,
@@ -39,6 +43,8 @@ export default function Plant() {
   const fetchPred = useCallback(() => getPredictions(id), [id]);
   const fetchStats = useCallback(() => getStats(id), [id]);
   const fetchAlerts = useCallback(() => getAlerts(id, 50), [id]);
+  const fetchVision = useCallback(() => getVision(id), [id]);
+  const fetchPhotos = useCallback(() => getPhotos(id), [id]);
 
   const plantQ = usePoll(fetchPlant, 30000, `plant-${id}`);
   const currentQ = usePoll(fetchCurrent, 5000, `current-${id}`);
@@ -46,6 +52,8 @@ export default function Plant() {
   const predQ = usePoll(fetchPred, 30000, `pred-${id}`);
   const statsQ = usePoll(fetchStats, 30000, `stats-${id}`);
   const alertsQ = usePoll(fetchAlerts, 15000, `alerts-${id}`);
+  const visionQ = usePoll(fetchVision, 15000, `vision-${id}`);
+  const photosQ = usePoll(fetchPhotos, 60000, `photos-${id}`);
 
   const plant = plantFields(plantQ.data);
   const current = currentFields(currentQ.data) ?? currentFields(plant?.current);
@@ -93,7 +101,7 @@ export default function Plant() {
         {!hardFail && (
           <>
             <section className="live-grid" aria-label="Mesures en direct">
-              <LiveCamera plantId={id} />
+              <LiveCamera />
               <MetricCard
                 label="Température actuelle"
                 value={current?.temperature}
@@ -111,6 +119,10 @@ export default function Plant() {
                 updatedAt={current?.datee}
               />
               <ComfortScore value={comfort} />
+              <VisionCard
+                vision={visionQ.data ?? plantQ.data?.vision}
+                loading={visionQ.loading}
+              />
             </section>
 
             {(currentQ.error && !current) && (
@@ -137,6 +149,8 @@ export default function Plant() {
                 onRetry={() => mesuresQ.reload().catch(() => {})}
               />
             )}
+
+            <PhotoGallery photos={photosQ.data} />
 
             <AlertsList alerts={alertsQ.data?.alerts ?? alertsQ.data} />
           </>

@@ -1,23 +1,22 @@
 import { useEffect, useState } from 'react';
-import { cameraUrl } from '../api.js';
+import { streamUrl } from '../api.js';
 import { CameraOffIcon } from './LeafIcon.jsx';
 
-export default function LiveCamera({ plantId }) {
+export default function LiveCamera() {
   const [failed, setFailed] = useState(false);
   const [tick, setTick] = useState(0);
 
   useEffect(() => {
     setFailed(false);
-  }, [plantId, tick]);
+  }, [tick]);
 
-  const base = cameraUrl(plantId);
-  const src = tick ? `${base}?t=${tick}` : base;
+  const src = tick ? `${streamUrl()}?t=${tick}` : streamUrl();
 
   return (
     <article className="card camera-card">
       <header className="card-head">
         <h2>Caméra live</h2>
-        <span className="muted">Flux MJPEG</span>
+        <span className="muted">ustreamer</span>
       </header>
       <div className="camera-frame">
         {failed ? (
@@ -29,11 +28,7 @@ export default function LiveCamera({ plantId }) {
             </button>
           </div>
         ) : (
-          <img
-            src={src}
-            alt="Flux caméra"
-            onError={() => setFailed(true)}
-          />
+          <img src={src} alt="Flux caméra plante" onError={() => setFailed(true)} />
         )}
       </div>
     </article>

@@ -109,12 +109,15 @@ sudo i2cdetect -y 1
 
 ### 8. Start and open the site
 
+Copy `plant_model.tflite` into `ml/models/` (next to `labels.txt`). Then:
+
 ```bash
-sudo systemctl start plant-monitor-acquisition plant-monitor-api
+sudo systemctl start plant-monitor-acquisition plant-monitor-api plant-monitor-ustreamer plant-monitor-vision
 hostname -I
 ```
 
-On the laptop: `http://IP_OF_THE_PI:8000`
+On the laptop: `http://IP_OF_THE_PI:8000`  
+Live camera is on that page (`/stream` → ustreamer `:8080`). Direct URL on the Pi: `http://IP_OF_THE_PI:8080/stream`.
 
 ---
 
@@ -135,5 +138,7 @@ Same idea: **new database**, do not alter the old TP table.
 |---------|---------|
 | Site does not open | `journalctl -u plant-monitor-api -f` |
 | No temperature / blank LCD | `journalctl -u plant-monitor-acquisition -f` |
+| Black camera | `journalctl -u plant-monitor-ustreamer -f` |
+| No visual IA status | `journalctl -u plant-monitor-vision -f` — check `ml/models/plant_model.tflite` |
 
-Model is already in the repo. No `npm` and no `python ml/train.py` on the Pi.
+T/H forecast models are already in the repo. Put **your** TFLite file in `ml/models/plant_model.tflite`. No `npm` on the Pi.

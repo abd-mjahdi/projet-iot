@@ -230,6 +230,67 @@ def fetch_latest_prediction_1h(plante_id: int) -> float | None:
     return float(rows[0]["temperature"])
 
 
+def last_mesure(plante_id: int) -> dict[str, Any] | None:
+    rows = _query_local(
+        "SELECT temperature, humidity, datee FROM mesures "
+        "WHERE plante_id = %s ORDER BY datee DESC, id DESC LIMIT 1",
+        (plante_id,),
+    )
+    return rows[0] if rows else None
+
+
+def list_plante_ids() -> list[int]:
+    rows = _query_local("SELECT id FROM plantes ORDER BY id ASC")
+    return [int(r["id"]) for r in rows]
+
+
+def photo_exists_today(plante_id: int, jour=None) -> bool:
+    from datetime import date as date_cls
+
+    day = jour or date_cls.today()
+    rows = _query_local(
+        "SELECT id FROM photos WHERE plante_id = %s AND jour = %s LIMIT 1",
+        (plante_id, day),
+    )
+    return bool(rows)
+
+
+def insert_photo(
+    plante_id: int,
+    jpeg: bytes,
+    temperature: float | None,
+    humidity: float | None,
+    datee: datetime | None = None,
+) -> None:
+    """One JPEG per plant per day in local MariaDB (not RDS — blob trop lourd)."""
+    when = datee or datetime.now()
+    jour = when.date()
+    sql = (
+        "INSERT INTO photos (plante_id, datee, jour, image_jpeg, temperature, humidity) "
+        "VALUES (%s, %s, %s, %s, %s, %s) "
+        "ON DUPLICATE KEY UPDATE datee=VALUES(datee), image_jpeg=VALUES(image_jpeg), "
+        "temperature=VALUES(temperature), humidity=VALUES(humidity)"
+    )
+    _execute_local(sql, (plante_id, when, jour, jpeg, temperature, humidity))
+
+
+def insert_vision(
+    plante_id: int,
+    label: str,
+    status: str,
+    confidence: float | None,
+    datee: datetime | None = None,
+) -> None:
+    when = datee or datetime.now()
+    sql = (
+        "INSERT INTO vision (plante_id, datee, label, status, confidence) "
+        "VALUES (%s, %s, %s, %s, %s)"
+    )
+    args = (plante_id, when, label, status, confidence)
+    _execute_local(sql, args)
+    _execute_rds(sql, args)
+
+
 def fetch_recent_mesures(plante_id: int, limit: int = 400) -> list[dict[str, Any]]:
     rows = _query_local(
         "SELECT datee, temperature, humidity FROM mesures "

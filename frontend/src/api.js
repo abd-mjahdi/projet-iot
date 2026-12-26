@@ -42,6 +42,14 @@ export function getAlerts(id, limit = 50) {
   return fetchJson(`/plants/${id}/alerts?limit=${limit}`);
 }
 
-export function cameraUrl(id) {
-  return `${API}/camera/${id}`;
+export function getVision(id) {
+  return fetchJson(`/plants/${id}/vision`);
+}
+
+export function getPhotos(id) {
+  return fetchJson(`/plants/${id}/photos`);
+}
+
+export function streamUrl() {
+  return '/stream';
 }

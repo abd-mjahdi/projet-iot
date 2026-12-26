@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import Response
 from pymysql.cursors import DictCursor
 
 from ..config import settings
@@ -80,6 +81,30 @@ def _current_from_row(row: dict | None) -> dict:
     }
 
 
+def _latest_vision(cur: DictCursor, plant_id: int) -> dict | None:
+    cur.execute(
+        """
+        SELECT id, datee, label, status, confidence
+        FROM vision
+        WHERE plante_id = %s
+        ORDER BY datee DESC, id DESC
+        LIMIT 1
+        """,
+        (plant_id,),
+    )
+    row = cur.fetchone()
+    if not row:
+        return None
+    return {
+        "id": int(row["id"]),
+        "datee": to_iso(row["datee"]),
+        "label": row["label"],
+        "status": row["status"],
+        "confidence": to_float(row["confidence"]),
+        "healthy": str(row["status"]).upper() == "HEALTHY",
+    }
+
+
 def _last_mesure(cur: DictCursor, plant_id: int) -> dict | None:
     cur.execute(
         """
@@ -115,6 +140,10 @@ def get_plant(plant_id: int) -> dict:
     with get_local() as cur:
         plant = _require_plant(cur, plant_id)
         current = _current_from_row(_last_mesure(cur, plant_id))
+        try:
+            vision = _latest_vision(cur, plant_id)
+        except Exception:
+            vision = None
     score = comfort_score(current["temperature"], current["humidity"])
     return {
         **plant,
@@ -123,6 +152,7 @@ def get_plant(plant_id: int) -> dict:
         "in_range_hum": current["in_range_hum"],
         "in_range": current["in_range"],
         "comfort_score": score,
+        "vision": vision,
     }
 
 
@@ -329,3 +359,64 @@ def get_alerts(
         }
         for row in rows
     ]
+
+
+@router.get("/plants/{plant_id}/vision")
+def get_vision(plant_id: int) -> dict:
+    with get_local() as cur:
+        _require_plant(cur, plant_id)
+        vision = _latest_vision(cur, plant_id)
+    if vision is None:
+        return {"status": None, "label": None, "confidence": None, "datee": None, "healthy": None}
+    return vision
+
+
+@router.get("/plants/{plant_id}/photos")
+def list_photos(
+    plant_id: int,
+    limit: int = Query(30, ge=1, le=365),
+) -> list[dict]:
+    with get_local() as cur:
+        _require_plant(cur, plant_id)
+        cur.execute(
+            """
+            SELECT id, datee, jour, temperature, humidity, LENGTH(image_jpeg) AS taille
+            FROM photos
+            WHERE plante_id = %s
+            ORDER BY jour DESC, id DESC
+            LIMIT %s
+            """,
+            (plant_id, limit),
+        )
+        rows = cur.fetchall() or []
+    return [
+        {
+            "id": int(row["id"]),
+            "datee": to_iso(row["datee"]),
+            "jour": str(row["jour"]),
+            "temperature": to_float(row["temperature"]),
+            "humidity": to_float(row["humidity"]),
+            "url": f"/api/plants/{plant_id}/photos/{int(row['id'])}/image",
+            "taille": int(row["taille"] or 0),
+        }
+        for row in rows
+    ]
+
+
+@router.get("/plants/{plant_id}/photos/{photo_id}/image")
+def get_photo_image(plant_id: int, photo_id: int):
+    with get_local() as cur:
+        _require_plant(cur, plant_id)
+        cur.execute(
+            """
+            SELECT image_jpeg
+            FROM photos
+            WHERE id = %s AND plante_id = %s
+            """,
+            (photo_id, plant_id),
+        )
+        row = cur.fetchone()
+    if not row or row.get("image_jpeg") is None:
+        raise HTTPException(status_code=404, detail="Photo introuvable")
+    return Response(content=bytes(row["image_jpeg"]), media_type="image/jpeg")
+

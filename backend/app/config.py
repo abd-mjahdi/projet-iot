@@ -54,6 +54,14 @@ class Settings:
     RDS_NAME: str = _env("RDS_NAME", "iot_db") or "iot_db"
 
     CAMERA_INDEX: int = _env_int("CAMERA_INDEX", 0)
+    USTREAMER_STREAM_URL: str = (
+        _env("USTREAMER_STREAM_URL", "http://127.0.0.1:8080/stream")
+        or "http://127.0.0.1:8080/stream"
+    )
+    USTREAMER_SNAPSHOT_URL: str = (
+        _env("USTREAMER_SNAPSHOT_URL", "http://127.0.0.1:8080/snapshot")
+        or "http://127.0.0.1:8080/snapshot"
+    )
 
     TEMP_MIN: float = _env_float("TEMP_MIN", 18.0)
     TEMP_MAX: float = _env_float("TEMP_MAX", 26.0)

@@ -69,6 +69,11 @@ LED_BLINK_HZ: float = _env_float("LED_BLINK_HZ", 2.0)
 DHT_RETRIES: int = _env_int("DHT_RETRIES", 8)
 DHT_RETRY_DELAY_SEC: float = _env_float("DHT_RETRY_DELAY_SEC", 1.5)
 
+USTREAMER_SNAPSHOT_URL: str = _env_str(
+    "USTREAMER_SNAPSHOT_URL", "http://127.0.0.1:8080/snapshot"
+)
+VISION_INTERVAL_SEC: float = _env_float("VISION_INTERVAL_SEC", 900.0)
+
 
 def rds_configured() -> bool:
     """True si un hôte RDS réel est renseigné (pas le placeholder .env.example)."""

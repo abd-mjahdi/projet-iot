@@ -5,3 +5,5 @@ joblib
 python-dotenv
 pymysql
 requests
+opencv-python-headless
+ai-edge-litert

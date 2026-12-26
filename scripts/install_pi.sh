@@ -91,6 +91,12 @@ sudo apt-get install -y \
 # libtiff5 existe encore sur Bookworm ? on ignore l'échec
 sudo apt-get install -y libtiff5 2>/dev/null || true
 
+if sudo apt-get install -y ustreamer; then
+  log "ustreamer installé."
+else
+  warn "Paquet ustreamer absent d'apt. L'installer à la main, puis : sudo systemctl start plant-monitor-ustreamer"
+fi
+
 # ---------------------------------------------------------------------------
 # I2C (LCD PCF8574 sur GPIO2/GPIO3, bus 1)
 # raspi-config nonint : 0 = enable
@@ -191,6 +197,11 @@ GRANT ALL PRIVILEGES ON iot_db.* TO 'iot'@'localhost';
 FLUSH PRIVILEGES;
 EOSQL
 
+if [[ -f "${PROJECT_ROOT}/database/migrate_photos_vision.sql" ]]; then
+  log "Tables photos + vision…"
+  sudo "${MARIADB_BIN}" < "${PROJECT_ROOT}/database/migrate_photos_vision.sql"
+fi
+
 if [[ -f "${PROJECT_ROOT}/database/views_powerbi.sql" ]]; then
   log "Import des vues Power BI en local (copie, la prod Power BI lit RDS)…"
   sudo "${MARIADB_BIN}" iot_db < "${PROJECT_ROOT}/database/views_powerbi.sql"
@@ -244,9 +255,17 @@ render_unit "${SCRIPT_DIR}/plant-monitor-acquisition.service" \
   /etc/systemd/system/plant-monitor-acquisition.service
 render_unit "${SCRIPT_DIR}/plant-monitor-api.service" \
   /etc/systemd/system/plant-monitor-api.service
+render_unit "${SCRIPT_DIR}/plant-monitor-ustreamer.service" \
+  /etc/systemd/system/plant-monitor-ustreamer.service
+render_unit "${SCRIPT_DIR}/plant-monitor-vision.service" \
+  /etc/systemd/system/plant-monitor-vision.service
 
 sudo systemctl daemon-reload
-sudo systemctl enable plant-monitor-acquisition.service plant-monitor-api.service
+sudo systemctl enable \
+  plant-monitor-acquisition.service \
+  plant-monitor-api.service \
+  plant-monitor-ustreamer.service \
+  plant-monitor-vision.service
 
 if [[ ! -f "${PROJECT_ROOT}/frontend/dist/index.html" ]]; then
   warn "frontend/dist absent. Sur le PC portable : cd frontend && npm install && npm run build — puis recopier frontend/dist sur le Pi."
@@ -255,8 +274,8 @@ if [[ ! -f "${PROJECT_ROOT}/ml/models/modele_temp.joblib" ]]; then
   warn "Modèle absent. Lancer : source ${VENV_DIR}/bin/activate && python ml/train.py"
 fi
 
-log "Services activés (démarrage : sudo systemctl start plant-monitor-acquisition plant-monitor-api)"
-log "Logs     : journalctl -u plant-monitor-api -f"
+log "Services activés (start : plant-monitor-acquisition plant-monitor-api plant-monitor-ustreamer plant-monitor-vision)"
+log "Logs     : journalctl -u plant-monitor-api -f""
 
 # ---------------------------------------------------------------------------
 # Contrôles matériels non bloquants
@@ -275,7 +294,7 @@ echo
 log "Terminé."
 echo "  1. Compléter ${PROJECT_ROOT}/.env (RDS_* depuis .env.example, jamais en dur dans git)."
 echo "  2. Entraîner le modèle : source ${VENV_DIR}/bin/activate && python ml/train.py"
-echo "  3. Démarrer : sudo systemctl start plant-monitor-acquisition plant-monitor-api"
-echo "     ou        ./scripts/start_pi.sh"
-echo "  4. Dashboard : http://$(hostname -I 2>/dev/null | awk '{print $1}'):8000"
-echo "  5. Reboot conseillé si I2C vient d'être activé : sudo reboot"
+echo "  3. Copier plant_model.tflite dans ml/models/ (labels.txt est déjà là)"
+echo "  4. Démarrer : sudo systemctl start plant-monitor-acquisition plant-monitor-api plant-monitor-ustreamer plant-monitor-vision"
+echo "  5. Dashboard : http://$(hostname -I 2>/dev/null | awk '{print $1}'):8000"
+echo "  6. Reboot conseillé si I2C vient d'être activé : sudo reboot"
