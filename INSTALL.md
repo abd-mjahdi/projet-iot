@@ -6,6 +6,44 @@ Do this **on the Pi**, in SSH from the laptop.
 
 ---
 
+> ## READ THIS FIRST — old class TP is already on this Pi
+>
+> You already did the IoT lab (TP) on this same Raspberry Pi. **This install is not 100% conflict-free.** Most things are fine. **One thing will break the project if you ignore it.**
+>
+> ### What clashes (important)
+>
+> The TP already created MariaDB database `iot_db` and table `mesures` with only:
+>
+> `id`, `datee`, `humidity`, `temperature`
+>
+> This project needs an extra column: **`plante_id`**, plus new tables `plantes`, `alertes`, `predictions`.
+>
+> The installer uses `CREATE TABLE IF NOT EXISTS`. If `mesures` already exists, MariaDB **keeps the old table** and does **not** add `plante_id`. Then the new code **crashes** when it inserts a reading.
+>
+> **Same problem on AWS RDS** if the TP already created `mesures` there.
+>
+> ### What is fine (do not panic)
+>
+> | Already on the Pi (TP) | This project | Conflict? |
+> |------------------------|--------------|-----------|
+> | MariaDB, user `iot` / `Iot#2026` | Same | No |
+> | venv `~/iot-env` | Same folder, extra pip packages | No (it just adds libraries) |
+> | I2C + LCD `0x27` | Same | No |
+> | DHT on GPIO4 | Same pin | No |
+> | PHP page on port 80 | This site on port **8000** | No |
+> | LED GPIO17, buzzer GPIO27 | New | No, unless those pins are already used |
+>
+> ### Two extra traps
+>
+> 1. **Stop the old TP `acquisition.py`** if it is still running (a terminal, cron, or an old service). Two scripts writing every 30 seconds will mess up the data.
+> 2. The TP used a **DHT22**. This project’s code is **DHT11**. Same pin, different chip. If the breadboard still has the DHT22, tell the team — the code must be switched to DHT22.
+>
+> ### What you must do (do not drop the database)
+>
+> Keep the old TP rows. After the installer (step 5), run the SQL in **step 5b** on the Pi. Do the same on RDS if that table already exists (step 10).
+
+---
+
 ### 1. Wire the hardware
 
 | Device | Where |
@@ -59,6 +97,46 @@ Takes a few minutes. It installs MariaDB, Python packages, I2C, and the services
 chmod +x scripts/install_pi.sh
 ./scripts/install_pi.sh
 ```
+
+---
+
+### 5b. Upgrade the old TP table (do this)
+
+The installer will **not** change `mesures` if it already exists. Run this so the new column is added. Old TP rows are kept (`plante_id` becomes `1`).
+
+```bash
+sudo mariadb iot_db
+```
+
+Then paste:
+
+```sql
+-- Add the column only if the TP table is still the old one
+ALTER TABLE mesures
+  ADD COLUMN plante_id INT NOT NULL DEFAULT 1 AFTER id;
+
+CREATE INDEX idx_plante_datee ON mesures (plante_id, datee);
+```
+
+If MariaDB says `Duplicate column name 'plante_id'`, the column is already there — that is OK, ignore it.
+
+Check:
+
+```sql
+DESCRIBE mesures;
+EXIT;
+```
+
+You should see: `id`, `plante_id`, `datee`, `humidity`, `temperature`.
+
+Also **stop the old TP script** if it is still running:
+
+```bash
+# see if an old acquisition.py is alive
+ps aux | grep acquisition.py
+```
+
+If you see the old TP file (not `pi/acquisition.py` from this repo), kill it so only this project writes to the database.
 
 ---
 
@@ -116,8 +194,9 @@ hostname -I
 On **AWS RDS** (not on the Pi):
 
 1. Run `database/schema.sql` — **skip** the `CREATE USER` block at the bottom.
-2. Run `database/views_powerbi.sql`.
-3. In Power BI Desktop, connect to MySQL / RDS. Guide: [`powerbi/GUIDE.md`](powerbi/GUIDE.md).
+2. If the TP already created `mesures` on RDS (no `plante_id`), run the same `ALTER TABLE` as in **step 5b**. Do **not** drop the table.
+3. Run `database/views_powerbi.sql`.
+4. In Power BI Desktop, connect to MySQL / RDS. Guide: [`powerbi/GUIDE.md`](powerbi/GUIDE.md).
 
 ---
 
