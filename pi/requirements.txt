@@ -1,0 +1,11 @@
+adafruit-circuitpython-dht
+adafruit-blinka
+RPLCD
+gpiozero
+lgpio
+pymysql
+python-dotenv
+numpy
+pandas
+scikit-learn
+joblib

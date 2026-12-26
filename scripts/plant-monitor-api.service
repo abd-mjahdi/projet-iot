@@ -1,0 +1,22 @@
+[Unit]
+Description=Plant Monitor — API FastAPI (dashboard :8000)
+After=network-online.target mariadb.service
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=__IOT_USER__
+Group=__IOT_USER__
+WorkingDirectory=__PROJECT_ROOT__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__PROJECT_ROOT__
+Environment=PATH=__VENV_DIR__/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+EnvironmentFile=-__PROJECT_ROOT__/.env
+ExecStart=__VENV_DIR__/bin/uvicorn __UVICORN_APP__ --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+SupplementaryGroups=gpio i2c video
+
+[Install]
+WantedBy=multi-user.target

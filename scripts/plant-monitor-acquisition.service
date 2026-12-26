@@ -1,0 +1,23 @@
+[Unit]
+Description=Plant Monitor — acquisition DHT11 / LCD / LED / buzzer
+After=network-online.target mariadb.service
+Wants=network-online.target
+Requires=mariadb.service
+
+[Service]
+Type=simple
+User=__IOT_USER__
+Group=__IOT_USER__
+WorkingDirectory=__PROJECT_ROOT__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__PROJECT_ROOT__
+Environment=PATH=__VENV_DIR__/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin
+EnvironmentFile=-__PROJECT_ROOT__/.env
+ExecStart=__VENV_DIR__/bin/python __PROJECT_ROOT__/pi/acquisition.py
+Restart=always
+RestartSec=5
+# GPIO / I2C / webcam
+SupplementaryGroups=gpio i2c video
+
+[Install]
+WantedBy=multi-user.target

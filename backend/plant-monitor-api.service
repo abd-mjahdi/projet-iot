@@ -1,0 +1,24 @@
+# Copie de travail. L'install Pi utilise scripts/plant-monitor-api.service
+# (placeholders __IOT_USER__ / __PROJECT_ROOT__ / __VENV_DIR__).
+#
+# Ne pas installer ce fichier tel quel — lancer ./scripts/install_pi.sh
+
+[Unit]
+Description=Plant Growth Monitoring API (FastAPI)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+Type=simple
+User=pi
+Group=pi
+WorkingDirectory=/home/pi/projet-iot
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/home/pi/projet-iot
+EnvironmentFile=-/home/pi/projet-iot/.env
+ExecStart=/home/pi/iot-env/bin/uvicorn backend.app.main:app --host 0.0.0.0 --port 8000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

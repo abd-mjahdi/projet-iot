@@ -1,0 +1,19 @@
+[Unit]
+Description=Acquisition capteur — Plant Growth Monitoring
+After=network-online.target mariadb.service mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adapter le chemin du projet sur le Raspberry Pi.
+User=pi
+Group=pi
+SupplementaryGroups=gpio i2c
+WorkingDirectory=/home/pi/projet-iot
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/pi/projet-iot/.venv/bin/python pi/acquisition.py
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

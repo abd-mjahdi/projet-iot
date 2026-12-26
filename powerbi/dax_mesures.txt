@@ -1,0 +1,143 @@
+// =============================================================================
+// Mesures DAX — Plant Growth Monitoring (ENSA Berrechid)
+// Power BI Desktop → vue Modèle → table mesures (et alertes pour Nb Alertes 24h)
+// Coller chaque bloc dans « Nouvelle mesure ».
+//
+// Tables attendues : mesures, alertes
+// Colonnes : mesures[datee], mesures[temperature], mesures[humidity]
+//            alertes[datee], alertes[type]
+// Zone confort : 18–26 °C  /  40–60 % HR
+// =============================================================================
+
+
+// --- Mesures du TP -----------------------------------------------------------
+
+Temp Moyenne = AVERAGE(mesures[temperature])
+
+Hum Moyenne = AVERAGE(mesures[humidity])
+
+Nb Mesures = COUNTROWS(mesures)
+
+
+// --- Min / Max ---------------------------------------------------------------
+
+Temp Min = MIN(mesures[temperature])
+
+Temp Max = MAX(mesures[temperature])
+
+Hum Min = MIN(mesures[humidity])
+
+Hum Max = MAX(mesures[humidity])
+
+
+// Dernière valeur lue (utile pour les cartes « temps réel » après rafraîchissement)
+
+Dernière Temp =
+VAR LastT = MAX(mesures[datee])
+RETURN
+    CALCULATE(
+        AVERAGE(mesures[temperature]),
+        mesures[datee] = LastT
+    )
+
+Dernière Hum =
+VAR LastT = MAX(mesures[datee])
+RETURN
+    CALCULATE(
+        AVERAGE(mesures[humidity]),
+        mesures[datee] = LastT
+    )
+
+Dernière Mesure = MAX(mesures[datee])
+
+
+// --- % du temps dans la zone confort (18–26 °C et 40–60 % HR) ---------------
+// Formater en pourcentage : Mesure → Outils de mesure → Format → Pourcentage
+
+% Temps Confort =
+DIVIDE(
+    CALCULATE(
+        COUNTROWS(mesures),
+        mesures[temperature] >= 18,
+        mesures[temperature] <= 26,
+        mesures[humidity] >= 40,
+        mesures[humidity] <= 60
+    ),
+    COUNTROWS(mesures)
+)
+
+
+// --- Alertes des dernières 24 heures ----------------------------------------
+// Importer aussi la table alertes depuis iot_db.
+
+Nb Alertes 24h =
+CALCULATE(
+    COUNTROWS(alertes),
+    FILTER(
+        alertes,
+        alertes[datee] >= NOW() - 1
+    )
+)
+
+Nb Alertes Temp 24h =
+CALCULATE(
+    COUNTROWS(alertes),
+    alertes[type] = "temperature",
+    FILTER(
+        alertes,
+        alertes[datee] >= NOW() - 1
+    )
+)
+
+Nb Alertes Hum 24h =
+CALCULATE(
+    COUNTROWS(alertes),
+    alertes[type] = "humidity",
+    FILTER(
+        alertes,
+        alertes[datee] >= NOW() - 1
+    )
+)
+
+
+// --- Score confort 0–100 ----------------------------------------------------
+// Moyenne des scores température et humidité sur le contexte du filtre
+// (slicer date, page, etc.). 100 = entièrement dans la plage.
+// Hors plage : −10 pts par °C d'écart, −5 pts par point d'humidité d'écart.
+
+Score Confort =
+VAR T = AVERAGE(mesures[temperature])
+VAR H = AVERAGE(mesures[humidity])
+VAR ScoreT =
+    SWITCH(
+        TRUE(),
+        ISBLANK(T), BLANK(),
+        T < 18, MAX(0, 100 - (18 - T) * 10),
+        T > 26, MAX(0, 100 - (T - 26) * 10),
+        100
+    )
+VAR ScoreH =
+    SWITCH(
+        TRUE(),
+        ISBLANK(H), BLANK(),
+        H < 40, MAX(0, 100 - (40 - H) * 5),
+        H > 60, MAX(0, 100 - (H - 60) * 5),
+        100
+    )
+RETURN
+    DIVIDE(ScoreT + ScoreH, 2)
+
+
+// Variante simple (également 0–100) : uniquement le % de mesures dans la zone.
+// Score Confort Simple = [% Temps Confort] * 100
+
+
+// --- Lignes de référence (utiliser dans les visuels, pas comme mesures) ------
+// Axe Y température : lignes constantes 18 et 26
+// Axe Y humidité    : lignes constantes 40 et 60
+// Ou mesures constantes si le visuel l'exige :
+
+Seuil Temp Min = 18
+Seuil Temp Max = 26
+Seuil Hum Min = 40
+Seuil Hum Max = 60
