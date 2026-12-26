@@ -5,15 +5,15 @@ Work **on the Pi**, over SSH from the laptop.
 
 ---
 
-> **READ THIS FIRST — the old class TP is already on this Pi**
+> **READ THIS FIRST — start the database from scratch**
 >
-> A new folder is **not** enough. MariaDB is shared. The TP table `mesures` has only `id, datee, humidity, temperature`. This project also needs **`plante_id`**. The installer will **not** add it if the table already exists → inserts crash.
+> The old class TP is already on this Pi. A **new folder is not enough**: MariaDB is shared. We **do not** patch the old `mesures` table. We **delete** the old database `iot_db` and let the installer create a new one.
 >
-> - **Do not drop the whole OS.** After step 5, run **step 5b** (Pi + RDS if the TP table exists there).
-> - **Stop the old `acquisition.py`** if it is still running (two scripts = garbage data).
+> - **Do not reinstall Raspberry Pi OS.** Only drop `iot_db` (step 4). Old TP rows are gone. That is OK.
+> - **Stop the old `acquisition.py`** if it is still running.
 > - TP used a **DHT22**; this code is **DHT11**. Same pin. If the board still has a DHT22, tell the team.
 >
-> Reuse is fine: MariaDB user `iot` / `Iot#2026`, venv `~/iot-env`, I2C, LCD `0x27`, GPIO4, PHP on port 80 (this site is **8000**).
+> Keep: MariaDB the program, user `iot` / `Iot#2026`, venv `~/iot-env`, I2C, LCD, GPIO4. This site uses port **8000** (old PHP was port 80).
 
 ---
 
@@ -52,43 +52,38 @@ Leave local MariaDB lines as they are. Never put the password in Git.
 
 ---
 
-### 4. Installer
-
-A few minutes. Installs MariaDB packages, Python libs, I2C, services.
-
-```bash
-chmod +x scripts/install_pi.sh
-./scripts/install_pi.sh
-```
-
----
-
-### 5. Upgrade the old TP table
-
-The installer will not change an existing `mesures`. Keep old rows; this adds `plante_id = 1`.
-
-```bash
-sudo mariadb iot_db
-```
-
-```sql
-ALTER TABLE mesures
-  ADD COLUMN plante_id INT NOT NULL DEFAULT 1 AFTER id;
-CREATE INDEX idx_plante_datee ON mesures (plante_id, datee);
-DESCRIBE mesures;
-EXIT;
-```
-
-If it says `Duplicate column name 'plante_id'`, it is already done — ignore it.  
-`DESCRIBE` must show: `id`, `plante_id`, `datee`, `humidity`, `temperature`.
-
-Stop the old TP script if it is still running:
+### 4. Stop the old TP and delete `iot_db`
 
 ```bash
 ps aux | grep acquisition.py
 ```
 
-Kill anything that is **not** `projet-iot/pi/acquisition.py`.
+Kill the old TP script if you see it (not `projet-iot/pi/acquisition.py`).
+
+Then wipe the old lab database only:
+
+```bash
+sudo mariadb -e "DROP DATABASE IF EXISTS iot_db;"
+```
+
+If `mariadb` is not found:
+
+```bash
+sudo mysql -e "DROP DATABASE IF EXISTS iot_db;"
+```
+
+If it says the command is unknown, MariaDB is not installed yet — skip this and go to step 5.
+
+---
+
+### 5. Installer
+
+A few minutes. Recreates `iot_db` with the right tables, plus Python libs, I2C, services.
+
+```bash
+chmod +x scripts/install_pi.sh
+./scripts/install_pi.sh
+```
 
 ---
 
@@ -125,8 +120,10 @@ On the laptop: `http://IP_OF_THE_PI:8000`
 
 ### 9. Power BI (once, on RDS, not the Pi)
 
-1. Run `database/schema.sql` — **skip** the `CREATE USER` block at the bottom.
-2. If RDS `mesures` has no `plante_id`, run the same `ALTER TABLE` as step 5. Do not drop the table.
+Same idea: **new database**, do not alter the old TP table.
+
+1. Drop the old RDS database (or only `iot_db` if that is what the TP created).
+2. Run `database/schema.sql` — **skip** the `CREATE USER` block at the bottom.
 3. Run `database/views_powerbi.sql`.
 4. Power BI Desktop → MySQL / RDS: [`powerbi/GUIDE.md`](powerbi/GUIDE.md).
 
