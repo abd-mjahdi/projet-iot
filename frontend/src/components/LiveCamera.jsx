@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import { streamUrl } from '../api.js';
+import { useEffect, useState } from 'react';
 
-export default function LiveCamera() {
-  const [tick, setTick] = useState(0);
-  const src = `${streamUrl()}?t=${tick}`;
+export default function LiveCamera({ plantId = 1 }) {
+  const [tick, setTick] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = window.setInterval(() => setTick(Date.now()), 800);
+    return () => window.clearInterval(id);
+  }, []);
 
   return (
     <article className="card camera-card">
@@ -12,16 +15,11 @@ export default function LiveCamera() {
         <span className="muted">ustreamer</span>
       </header>
       <div className="camera-frame">
-        <img src={src} alt="Flux caméra plante" />
+        <img
+          src={`/api/camera/${plantId}/snapshot?t=${tick}`}
+          alt="Caméra plante"
+        />
       </div>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        style={{ marginTop: '0.6rem' }}
-        onClick={() => setTick((n) => n + 1)}
-      >
-        Recharger le flux
-      </button>
     </article>
   );
 }

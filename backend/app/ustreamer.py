@@ -1,4 +1,4 @@
-"""Talk to ustreamer (live MJPEG on :8080)."""
+"""Talk to ustreamer (MJPEG :8080)."""
 
 from __future__ import annotations
 
@@ -28,19 +28,20 @@ def stream_available() -> bool:
     return bool(jpeg)
 
 
-def proxy_stream() -> Generator[bytes, None, None]:
+def open_ustreamer_stream():
+    """Open the MJPEG URL. Caller must close the response."""
     url = settings.USTREAMER_STREAM_URL
     req = urllib.request.Request(url, headers={"Accept": "*/*"})
+    resp = urllib.request.urlopen(req, timeout=10)
+    sock = getattr(getattr(resp, "fp", None), "raw", None)
+    sock = getattr(sock, "_sock", None)
+    if sock is not None:
+        sock.settimeout(None)
+    return resp
+
+
+def iter_response(resp) -> Generator[bytes, None, None]:
     try:
-        resp = urllib.request.urlopen(req, timeout=10)
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        log.warning("Flux ustreamer indisponible (%s): %s", url, exc)
-        return
-    try:
-        sock = getattr(getattr(resp, "fp", None), "raw", None)
-        sock = getattr(sock, "_sock", None)
-        if sock is not None:
-            sock.settimeout(None)
         while True:
             chunk = resp.read(4096)
             if not chunk:

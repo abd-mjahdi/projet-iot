@@ -14,7 +14,7 @@ from .config import settings
 from .routers import camera as camera_router
 from .routers import health as health_router
 from .routers import plants as plants_router
-from .ustreamer import proxy_stream
+from .ustreamer import iter_response, open_ustreamer_stream
 
 logging.basicConfig(
     level=logging.INFO,
@@ -69,13 +69,22 @@ app.include_router(camera_router.router, prefix="/api", tags=["camera"])
 
 @app.get("/stream")
 def live_stream():
-    """Same URL the browser uses: http://IP_PI:8000/stream → ustreamer :8080."""
+    """http://IP_PI:8000/stream → ustreamer :8080."""
+    try:
+        resp = open_ustreamer_stream()
+    except Exception as exc:
+        logger.warning("Flux ustreamer: %s", exc)
+        raise HTTPException(status_code=503, detail="camera unavailable") from exc
+    media = resp.headers.get("Content-Type") or (
+        "multipart/x-mixed-replace; boundary=frame"
+    )
     return StreamingResponse(
-        proxy_stream(),
-        media_type="multipart/x-mixed-replace; boundary=frame",
+        iter_response(resp),
+        media_type=media,
         headers={
             "Cache-Control": "no-cache, no-store, must-revalidate",
             "Pragma": "no-cache",
+            "X-Accel-Buffering": "no",
         },
     )
 
