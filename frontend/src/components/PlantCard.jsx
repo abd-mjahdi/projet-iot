@@ -28,6 +28,11 @@ export default function PlantCard({ plant }) {
         <p className="plant-card__meta">
           {[p.espece, p.lieu].filter(Boolean).join(' · ') || 'Fiche plante'}
         </p>
+        <p className="plant-card__metrics">
+          {current?.temperature == null
+            ? 'En attente du capteur DHT11…'
+            : `${Number(current.temperature).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} °C · ${Number(current.humidity).toLocaleString('fr-FR', { maximumFractionDigits: 0 })} %`}
+        </p>
         <p className="plant-card__cta">
           Voir le tableau de bord
           <span aria-hidden="true"> →</span>

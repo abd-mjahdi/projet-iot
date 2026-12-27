@@ -87,11 +87,19 @@ def init_hardware() -> None:
     # pulseio n'est pas fiable sur Pi 4/5 — bit-bang.
     _dht = adafruit_dht.DHT11(pin, use_pulseio=False)
 
-    _led = LED(GPIO_LED, active_high=True)
-    _led.off()
-    _buzzer = Buzzer(GPIO_BUZZER, active_high=True)
-    _buzzer.off()
     _alarm_on = False
+    try:
+        _led = LED(GPIO_LED, active_high=True)
+        _led.off()
+    except Exception as exc:
+        log.warning("LED GPIO%d indisponible: %s", GPIO_LED, exc)
+        _led = None
+    try:
+        _buzzer = Buzzer(GPIO_BUZZER, active_high=True)
+        _buzzer.off()
+    except Exception as exc:
+        log.warning("Buzzer GPIO%d indisponible: %s", GPIO_BUZZER, exc)
+        _buzzer = None
 
     try:
         _lcd = CharLCD(

@@ -119,25 +119,45 @@ def _last_mesure(cur: DictCursor, plant_id: int) -> dict | None:
     return cur.fetchone()
 
 
+def _ensure_default_plant(cur: DictCursor) -> None:
+    cur.execute("SELECT id FROM plantes LIMIT 1")
+    if cur.fetchone():
+        return
+    cur.execute(
+        "INSERT INTO plantes (id, nom, espece, lieu) VALUES (1, %s, %s, %s)",
+        ("Plante du salon", "Plante d'intérieur", "Salon"),
+    )
+
+
+def _plant_payload(cur: DictCursor, row: dict) -> dict:
+    plant_id = int(row["id"])
+    current = _current_from_row(_last_mesure(cur, plant_id))
+    return {
+        "id": plant_id,
+        "nom": row["nom"],
+        "espece": row["espece"],
+        "lieu": row["lieu"],
+        "current": current,
+        "in_range_temp": current["in_range_temp"],
+        "in_range_hum": current["in_range_hum"],
+        "in_range": current["in_range"],
+        "comfort_score": comfort_score(current["temperature"], current["humidity"]),
+    }
+
+
 @router.get("/plants")
 def list_plants() -> list[dict]:
     with get_local() as cur:
+        _ensure_default_plant(cur)
         cur.execute("SELECT id, nom, espece, lieu FROM plantes ORDER BY id ASC")
         rows = cur.fetchall() or []
-    return [
-        {
-            "id": int(row["id"]),
-            "nom": row["nom"],
-            "espece": row["espece"],
-            "lieu": row["lieu"],
-        }
-        for row in rows
-    ]
+        return [_plant_payload(cur, row) for row in rows]
 
 
 @router.get("/plants/{plant_id}")
 def get_plant(plant_id: int) -> dict:
     with get_local() as cur:
+        _ensure_default_plant(cur)
         plant = _require_plant(cur, plant_id)
         current = _current_from_row(_last_mesure(cur, plant_id))
         try:
@@ -159,6 +179,7 @@ def get_plant(plant_id: int) -> dict:
 @router.get("/plants/{plant_id}/current")
 def get_current(plant_id: int) -> dict:
     with get_local() as cur:
+        _ensure_default_plant(cur)
         _require_plant(cur, plant_id)
         current = _current_from_row(_last_mesure(cur, plant_id))
     current["comfort_score"] = comfort_score(
