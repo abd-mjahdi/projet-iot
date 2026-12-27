@@ -50,13 +50,22 @@ from hardware import (  # noqa: E402
     set_alarm,
     set_ok,
 )
-from ml.predict import load_models, predict_next_6h  # noqa: E402
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 log = logging.getLogger("acquisition")
+
+try:
+    from ml.predict import load_models, predict_next_6h
+except Exception as _ml_import_exc:  # noqa: BLE001
+    load_models = None  # type: ignore[assignment]
+    predict_next_6h = None  # type: ignore[assignment]
+    log.warning(
+        "ML non chargé (%s) — les mesures DHT s'écrivent quand même.",
+        _ml_import_exc,
+    )
 
 
 def _in_range(temperature: float, humidity: float) -> tuple[bool, bool, bool]:
@@ -113,6 +122,8 @@ def _lcd_lines(temperature: float, humidity: float) -> tuple[str, str]:
 
 
 def _run_predictions() -> None:
+    if load_models is None or predict_next_6h is None:
+        return
     recent = fetch_recent_mesures(PLANT_ID)
     points = predict_next_6h(recent)
     if not points:
@@ -132,11 +143,16 @@ def main() -> None:
     log.info("Démarrage acquisition — plante %s, intervalle %.0fs", PLANT_ID, SAMPLE_INTERVAL_SEC)
     connect_local()
     connect_rds()
-    init_hardware()
     try:
-        load_models()
+        init_hardware()
     except Exception as exc:
-        log.warning("ML indisponible (%s) — LCD: Entrainement", exc)
+        log.error("Matériel DHT indisponible: %s", exc)
+        raise
+    if load_models is not None:
+        try:
+            load_models()
+        except Exception as exc:
+            log.warning("ML indisponible (%s) — LCD: Entrainement", exc)
     lcd_write("Plant Monitor", "Demarrage...")
 
     was_out_of_range = False

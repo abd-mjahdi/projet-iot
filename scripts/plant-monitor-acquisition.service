@@ -1,8 +1,7 @@
 [Unit]
 Description=Plant Monitor — acquisition DHT11 / LCD / LED / buzzer
-After=network-online.target mariadb.service
-Wants=network-online.target
-Requires=mariadb.service
+After=network-online.target mariadb.service mysql.service
+Wants=network-online.target mariadb.service
 
 [Service]
 Type=simple
