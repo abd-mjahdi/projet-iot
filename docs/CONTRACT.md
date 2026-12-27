@@ -1,49 +1,49 @@
-# Contrat API / BDD — Plant Growth Monitoring
+# API and database
 
-Tout le monde s’aligne sur ce fichier. Pas d’auth. UI en français.
+No authentication. Dashboard UI in French.
 
-## Deux bases
+## Databases
 
-- **MariaDB local** (`iot_db`) : source de vérité du dashboard. Le frontend ne parle qu’au backend local.
-- **AWS RDS MySQL** : copie des mesures pour Power BI + backup cloud. Le backend et `acquisition.py` écrivent ici (best-effort si internet down).
+- **Local MariaDB** (`iot_db`): source of truth for the website.
+- **AWS RDS MySQL**: copy of the same schema for Power BI. Writes are best-effort if the network is down.
+
+Schema: `database/schema.sql`. Main table: `mesures(id, plante_id, datee, humidity, temperature)`. The column name `datee` is intentional.
 
 ## GPIO (BCM)
 
-| Composant | Pin |
-|-----------|-----|
+| Device | Pin |
+|--------|-----|
 | DHT11 DATA | GPIO4 |
-| LCD I2C SDA/SCL | GPIO2 / GPIO3 |
-| LED (simple, blink hors plage) | GPIO17 |
-| Buzzer (bip entrée hors plage) | GPIO27 |
-| LCD I2C | 0x27, 16x2 PCF8574 |
+| LCD I2C SDA / SCL | GPIO2 / GPIO3 |
+| LED | GPIO17 |
+| Buzzer | GPIO27 |
+| LCD I2C address | 0x27 (16×2 PCF8574) |
 
-## Plages plante d’intérieur
+## Comfort range
 
-- Température OK : 18–26 °C
-- Humidité OK : 40–60 %
+- Temperature: 18–26 °C
+- Humidity: 40–60 %
 
-## Tables (local + RDS, même schéma)
-
-Voir `database/schema.sql`. Table imposée TP : `mesures(id, datee, humidity, temperature)` + `plante_id`.
-
-## API FastAPI `http://PI_IP:8000`
-
-JSON camelCase côté front via alias, **snake_case** dans l’API Python.
+## HTTP API (`http://PI_IP:8000`)
 
 ### `GET /api/health`
+
 ```json
 { "ok": true, "db_local": true, "db_rds": true, "camera": true }
 ```
 
 ### `GET /api/plants`
+
 ```json
 [{ "id": 1, "nom": "Plante du salon", "espece": "Plante d'intérieur", "lieu": "Salon" }]
 ```
 
 ### `GET /api/plants/1`
-Objet plante + `current`, `in_range`, `comfort_score` (0–100).
+
+Plant object plus `current`, `in_range`, and `comfort_score` (0–100).
 
 ### `GET /api/plants/1/current`
+
 ```json
 {
   "temperature": 22.4,
@@ -56,12 +56,15 @@ Objet plante + `current`, `in_range`, `comfort_score` (0–100).
 ```
 
 ### `GET /api/plants/1/mesures?hours=24`
+
 ```json
 [{ "id": 1, "datee": "...", "temperature": 22.1, "humidity": 47.5 }]
 ```
 
 ### `GET /api/plants/1/predictions`
-Prévisions 1h…6h (modèle sklearn, dataset public UCI Occupancy — dit dans le README).
+
+Forecasts for 1–6 hours (scikit-learn, UCI Occupancy Detection).
+
 ```json
 {
   "trained_on": "UCI Occupancy Detection (public)",
@@ -73,6 +76,7 @@ Prévisions 1h…6h (modèle sklearn, dataset public UCI Occupancy — dit dans 
 ```
 
 ### `GET /api/plants/1/stats`
+
 ```json
 {
   "count": 120,
@@ -84,12 +88,13 @@ Prévisions 1h…6h (modèle sklearn, dataset public UCI Occupancy — dit dans 
 ```
 
 ### `GET /api/plants/1/alerts?limit=50`
+
 ```json
 [{ "id": 1, "datee": "...", "type": "temperature", "message": "...", "valeur": 27.1 }]
 ```
 
-### `GET /api/camera/1`
-MJPEG `multipart/x-mixed-replace` webcam USB `/dev/video0`.
+### `GET /stream`
 
-Frontend Vite proxy `/api` → `http://127.0.0.1:8000`.
-En prod, FastAPI sert `frontend/dist`.
+MJPEG live camera.
+
+In development, Vite proxies `/api` to `http://127.0.0.1:8000`. In production, FastAPI serves `frontend/dist`.

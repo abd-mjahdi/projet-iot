@@ -157,7 +157,7 @@ install_req() {
     log "pip install -r ${f}"
     pip install -r "${PROJECT_ROOT}/${f}"
   else
-    warn "${f} introuvable — ignoré (le camarade backend/pi/ml ne l'a peut-être pas encore poussé)."
+    warn "${f} introuvable — ignoré."
   fi
 }
 

@@ -1,16 +1,16 @@
-# Câblage — Raspberry Pi 5
+# Wiring — Raspberry Pi 5
 
-Alimentation coupée pendant le montage.
+Power off the Pi while wiring.
 
-## DHT11 (3 broches)
+## DHT11 (3 pins)
 
 | DHT11 | Pi |
 |-------|-----|
-| VCC   | Pin 1 (3,3 V) |
-| DATA  | Pin 7 (GPIO4) |
-| GND   | Pin 6 (GND) |
+| VCC | Pin 1 (3.3 V) |
+| DATA | Pin 7 (GPIO4) |
+| GND | Pin 6 (GND) |
 
-Si le module n’a pas de résistance interne : pull-up **10 kΩ** entre DATA et VCC.
+If the module has no onboard pull-up, add **10 kΩ** between DATA and VCC.
 
 ## LCD 16×2 I2C (PCF8574)
 
@@ -21,38 +21,36 @@ Si le module n’a pas de résistance interne : pull-up **10 kΩ** entre DATA et
 | SDA | Pin 3 (GPIO2) |
 | SCL | Pin 5 (GPIO3) |
 
-Activer I2C : `sudo raspi-config` → Interface Options → I2C.  
-Vérifier l’adresse : `sudo i2cdetect -y 1` (souvent `0x27` ou `0x3F`).  
-Si `0x3F` : mettre `LCD_I2C_ADDRESS=0x3F` dans `.env`.
+Enable I2C: `sudo raspi-config` → Interface Options → I2C.  
+Check the address: `sudo i2cdetect -y 1` (`0x27` or `0x3F`).  
+If `0x3F`, set `LCD_I2C_ADDRESS=0x3F` in `.env`.
 
-## LED (une couleur)
+## LED
 
 | LED | Pi |
 |-----|-----|
-| Anode (+) via résistance **220 Ω** | Pin 11 (GPIO17) |
-| Cathode (−) | GND (ex. Pin 9 occupé → Pin 14) |
+| Anode (+) through **220 Ω** | Pin 11 (GPIO17) |
+| Cathode (−) | GND |
 
-**Off** = plante OK. **Clignote** = hors plage (T ou H).
+Off = in range. Blinking = temperature or humidity out of range.
 
 ## Buzzer
 
 | Buzzer | Pi |
 |--------|-----|
-| +      | Pin 13 (GPIO27) |
-| −      | GND |
+| + | Pin 13 (GPIO27) |
+| − | GND |
 
-Bip court quand on **entre** hors plage.
+Short beep when values go out of range.
 
-## Webcam USB
+## USB webcam
 
-Brancher sur un port USB du Pi. Périphérique typique : `/dev/video0`.  
-Dans `.env` : `CAMERA_INDEX=0`.
+Plug into any USB port. Typical device: `/dev/video0`.  
+In `.env`: `CAMERA_INDEX=0`.
 
-## Broches utilisées (BCM)
+## Pins used (BCM)
 
-- GPIO4  DHT11  
-- GPIO2 / GPIO3  LCD I2C  
-- GPIO17 LED  
-- GPIO27 Buzzer  
-
-Ne pas réutiliser ces GPIO pour autre chose.
+- GPIO4 — DHT11
+- GPIO2 / GPIO3 — LCD I2C
+- GPIO17 — LED
+- GPIO27 — buzzer

@@ -3,17 +3,12 @@
 -- Compatible MariaDB 10.11 (Raspberry Pi local) et MySQL 8 (AWS RDS)
 -- Charset : utf8mb4
 --
--- LOCAL (Pi) : exécuter le fichier entier, y compris le bloc UTILISATEUR.
---              scripts/install_pi.sh le fait automatiquement.
+-- On the Pi: run the whole file (install_pi.sh does this).
+-- On RDS: run CREATE DATABASE / TABLE / INSERT, but not the LOCAL USER block.
+-- RDS credentials belong in .env (RDS_USER / RDS_PASSWORD).
 --
--- RDS        : exécuter les CREATE DATABASE / TABLE / INSERT, mais PAS le
---              bloc marqué « LOCAL UNIQUEMENT ». L'utilisateur RDS est celui
---              de la console AWS (RDS_USER / RDS_PASSWORD dans .env).
---              Ne jamais inventer ni committer d'identifiants RDS.
---
--- Table TP imposée : mesures(id, datee, humidity, temperature) + plante_id.
--- La colonne « datee » (orthographe du TP) est volontaire — NE PAS la
--- renommer en « date ».
+-- mesures(id, plante_id, datee, humidity, temperature).
+-- Column name « datee » is intentional — do not rename it to « date ».
 -- =============================================================================
 
 CREATE DATABASE IF NOT EXISTS iot_db
@@ -33,8 +28,7 @@ CREATE TABLE IF NOT EXISTS plantes (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ---------------------------------------------------------------------------
--- Mesures DHT11 — table du TP + plante_id
--- datee = horodatage (orthographe imposée par l'enseignant)
+-- DHT11 samples (datee = timestamp)
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS mesures (
   id INT AUTO_INCREMENT PRIMARY KEY,
@@ -110,8 +104,8 @@ ON DUPLICATE KEY UPDATE
   lieu = VALUES(lieu);
 
 -- =============================================================================
--- LOCAL UNIQUEMENT — ne PAS exécuter ce bloc sur AWS RDS
--- Compte TP : iot / Iot#2026  (MariaDB du Raspberry Pi)
+-- LOCAL ONLY — do not run this block on AWS RDS
+-- MariaDB on the Pi: iot / Iot#2026
 -- '%' ne couvre pas toujours le socket Unix : on crée aussi localhost.
 -- =============================================================================
 CREATE USER IF NOT EXISTS 'iot'@'%' IDENTIFIED BY 'Iot#2026';
