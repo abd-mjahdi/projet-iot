@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 from datetime import datetime
 from typing import Any
 
@@ -37,6 +38,9 @@ def _connect(
     user: str,
     password: str,
     database: str,
+    *,
+    connect_timeout: int = 8,
+    io_timeout: int = 15,
 ) -> Connection:
     return pymysql.connect(
         host=host,
@@ -47,9 +51,9 @@ def _connect(
         charset="utf8mb4",
         cursorclass=DictCursor,
         autocommit=True,
-        connect_timeout=8,
-        read_timeout=15,
-        write_timeout=15,
+        connect_timeout=connect_timeout,
+        read_timeout=io_timeout,
+        write_timeout=io_timeout,
     )
 
 
@@ -67,20 +71,45 @@ def connect_local() -> Connection:
 
 
 def connect_rds() -> Connection | None:
-    """Connexion RDS best-effort : log et continue si ça échoue."""
+    """Connexion RDS best-effort : jamais bloquer le local plus d'une seconde."""
     global _rds
     if not rds_configured():
         log.info("RDS non configuré — écriture cloud ignorée.")
         _rds = None
         return None
-    try:
-        _rds = _connect(RDS_HOST, RDS_PORT, RDS_USER, RDS_PASSWORD, RDS_NAME)
-        log.info("RDS connecté (%s/%s)", RDS_HOST, RDS_NAME)
-        return _rds
-    except Exception as exc:
-        log.warning("RDS indisponible (%s) — on continue en local.", exc)
+    box: list[Connection | BaseException] = []
+
+    def _try() -> None:
+        try:
+            box.append(
+                _connect(
+                    RDS_HOST,
+                    RDS_PORT,
+                    RDS_USER,
+                    RDS_PASSWORD,
+                    RDS_NAME,
+                    connect_timeout=1,
+                    io_timeout=2,
+                )
+            )
+        except BaseException as exc:
+            box.append(exc)
+
+    worker = threading.Thread(target=_try, daemon=True)
+    worker.start()
+    worker.join(1.5)
+    if worker.is_alive() or not box:
+        log.warning("RDS timeout — on continue en local.")
         _rds = None
         return None
+    result = box[0]
+    if isinstance(result, BaseException):
+        log.warning("RDS indisponible (%s) — on continue en local.", result)
+        _rds = None
+        return None
+    _rds = result
+    log.info("RDS connecté (%s/%s)", RDS_HOST, RDS_NAME)
+    return _rds
 
 
 def _ensure_local() -> Connection:
@@ -115,16 +144,22 @@ def _execute_local(sql: str, args: tuple[Any, ...] = ()) -> None:
 
 
 def _execute_rds(sql: str, args: tuple[Any, ...] = ()) -> None:
-    conn = _ensure_rds()
-    if conn is None:
+    if not rds_configured():
         return
-    try:
-        with conn.cursor() as cur:
-            cur.execute(sql, args)
-    except Exception as exc:
-        log.warning("Écriture RDS ignorée: %s", exc)
-        global _rds
-        _rds = None
+
+    def _run() -> None:
+        try:
+            conn = _ensure_rds()
+            if conn is None:
+                return
+            with conn.cursor() as cur:
+                cur.execute(sql, args)
+        except Exception as exc:
+            log.warning("Écriture RDS ignorée: %s", exc)
+            global _rds
+            _rds = None
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 def _query_local(sql: str, args: tuple[Any, ...] = ()) -> list[dict[str, Any]]:

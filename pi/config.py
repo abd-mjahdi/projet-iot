@@ -76,10 +76,16 @@ VISION_INTERVAL_SEC: float = _env_float("VISION_INTERVAL_SEC", 900.0)
 
 
 def rds_configured() -> bool:
-    """True si un hôte RDS réel est renseigné (pas le placeholder .env.example)."""
-    host = RDS_HOST.lower()
-    if not host:
+    """True only with a real RDS host + password. Placeholder .env is off."""
+    host = RDS_HOST.lower().strip()
+    password = RDS_PASSWORD.strip()
+    if not host or not password:
         return False
-    if host.startswith("xxxxx") or "example.com" in host:
+    if any(
+        token in host
+        for token in ("xxxxx", "example.com", "changer", "placeholder", "your-")
+    ):
+        return False
+    if password.lower() in {"changer-moi", "changeme", "password", "xxxxx"}:
         return False
     return True

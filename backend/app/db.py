@@ -41,7 +41,7 @@ def _rds_conn() -> pymysql.connections.Connection:
         user=settings.RDS_USER,
         password=settings.RDS_PASSWORD,
         database=settings.RDS_NAME,
-        connect_timeout=3,
+        connect_timeout=1,
         **_CONNECT_KW,
     )
 
@@ -75,31 +75,27 @@ def ping_local() -> bool:
         return False
 
 
-def _rds_configured() -> bool:
-    host = (settings.RDS_HOST or "").strip()
-    if not host:
+def rds_configured() -> bool:
+    """True only with a real RDS host + password. Placeholder .env is off."""
+    host = (settings.RDS_HOST or "").strip().lower()
+    password = (settings.RDS_PASSWORD or "").strip()
+    if not host or not password:
         return False
-    if "xxxxx" in host.lower() or host.startswith("changer"):
+    if any(
+        token in host
+        for token in ("xxxxx", "example.com", "changer", "placeholder", "your-")
+    ):
+        return False
+    if password.lower() in {"changer-moi", "changeme", "password", "xxxxx"}:
         return False
     return True
 
 
 def ping_rds() -> bool:
-    """Optional health ping. Never used for GET data."""
-    if not _rds_configured():
+    """Optional. Never used for GET data. Never block the dashboard."""
+    if not rds_configured():
         return False
-    try:
-        conn = _rds_conn()
-        try:
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1")
-                cur.fetchone()
-            return True
-        finally:
-            conn.close()
-    except Exception as exc:
-        logger.info("RDS ping échoué (normal hors ligne): %s", exc)
-        return False
+    return False
 
 
 def to_iso(value: Any) -> str | None:
