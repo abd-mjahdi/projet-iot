@@ -8,7 +8,7 @@ Type=simple
 User=__IOT_USER__
 Group=__IOT_USER__
 SupplementaryGroups=video
-ExecStart=/usr/bin/ustreamer --device=/dev/video0 --host=0.0.0.0 --port=8080 --resolution=1280x720 --desired-fps=15
+ExecStart=/usr/bin/ustreamer --device=/dev/video0 --host=0.0.0.0 --port=8080 --resolution=1280x720 --desired-fps=25 --format=MJPEG --encoder=CPU
 Restart=always
 RestartSec=3
 

@@ -43,7 +43,7 @@ def open_ustreamer_stream():
 def iter_response(resp) -> Generator[bytes, None, None]:
     try:
         while True:
-            chunk = resp.read(4096)
+            chunk = resp.read(65536)
             if not chunk:
                 break
             yield chunk

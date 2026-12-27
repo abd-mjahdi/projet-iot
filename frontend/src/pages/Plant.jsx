@@ -101,7 +101,7 @@ export default function Plant() {
         {!hardFail && (
           <>
             <section className="live-grid" aria-label="Mesures en direct">
-              <LiveCamera plantId={id} />
+              <LiveCamera />
               <MetricCard
                 label="Température actuelle"
                 value={current?.temperature}
