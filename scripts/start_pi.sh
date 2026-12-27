@@ -32,7 +32,7 @@ if [[ -f "${PROJECT_ROOT}/.env" ]]; then
   source "${PROJECT_ROOT}/.env"
   set +a
 else
-  echo "[attention] Pas de .env — copier .env.example vers .env et remplir RDS_*."
+  echo "[attention] Pas de .env — copier .env.example vers .env (RDS facultatif)."
 fi
 
 UVICORN_APP="backend.app.main:app"
@@ -56,7 +56,7 @@ echo "  app      : ${UVICORN_APP}"
 echo "  dashboard: http://${IP_LAN}:${API_PORT}"
 echo "=============================================="
 echo
-echo "Acquisition DHT11 / LCD / LED / buzzer :"
+echo "Acquisition DHT11, affichage LCD et alertes en base :"
 echo "  • recommandé : sudo systemctl start plant-monitor-acquisition"
 echo "  • ou autre terminal : source ${VENV_DIR}/bin/activate"
 echo "                        python ${PROJECT_ROOT}/pi/acquisition.py"

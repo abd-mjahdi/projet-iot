@@ -275,7 +275,7 @@ if [[ ! -f "${PROJECT_ROOT}/ml/models/modele_temp.joblib" ]]; then
 fi
 
 log "Services activés (start : plant-monitor-acquisition plant-monitor-api plant-monitor-ustreamer plant-monitor-vision)"
-log "Logs     : journalctl -u plant-monitor-api -f""
+log "Logs     : journalctl -u plant-monitor-api -f"
 
 # ---------------------------------------------------------------------------
 # Contrôles matériels non bloquants
@@ -292,9 +292,9 @@ fi
 
 echo
 log "Terminé."
-echo "  1. Compléter ${PROJECT_ROOT}/.env (RDS_* depuis .env.example, jamais en dur dans git)."
-echo "  2. Entraîner le modèle : source ${VENV_DIR}/bin/activate && python ml/train.py"
-echo "  3. Copier plant_model.tflite dans ml/models/ (labels.txt est déjà là)"
-echo "  4. Démarrer : sudo systemctl start plant-monitor-acquisition plant-monitor-api plant-monitor-ustreamer plant-monitor-vision"
+echo "  1. Vérifier .env (RDS facultatif)."
+echo "  2. Vérifier le pilote DHT11 dans la configuration de démarrage (docs/CABLAGE.md)."
+echo "  3. Les modèles sont fournis dans ml/models/. Sans caméra, voir README.md."
+echo "  4. Après redémarrage : systemctl status plant-monitor-acquisition plant-monitor-api"
 echo "  5. Dashboard : http://$(hostname -I 2>/dev/null | awk '{print $1}'):8000"
-echo "  6. Reboot conseillé si I2C vient d'être activé : sudo reboot"
+echo "  6. Redémarrer si la configuration matérielle a changé : sudo reboot"
