@@ -46,6 +46,10 @@ export function getVision(id) {
   return fetchJson(`/plants/${id}/vision`);
 }
 
+export function predictVisionNow(id) {
+  return fetchJson(`/plants/${id}/vision/predict`, { method: 'POST' });
+}
+
 export function getPhotos(id) {
   return fetchJson(`/plants/${id}/photos`);
 }

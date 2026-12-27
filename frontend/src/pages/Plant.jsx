@@ -122,6 +122,8 @@ export default function Plant() {
               <VisionCard
                 vision={visionQ.data ?? plantQ.data?.vision}
                 loading={visionQ.loading}
+                plantId={id}
+                onPredicted={() => Promise.all([visionQ.reload(), plantQ.reload()])}
               />
             </section>
 

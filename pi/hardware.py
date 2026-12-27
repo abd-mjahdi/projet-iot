@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 from typing import Any
 
 from config import (
@@ -29,8 +30,6 @@ log = logging.getLogger(__name__)
 _IMPORT_ERROR: BaseException | None = None
 _HAS_HW = False
 
-board: Any = None
-adafruit_dht: Any = None
 LED: Any = None
 Buzzer: Any = None
 Device: Any = None
@@ -38,16 +37,12 @@ LGPIOFactory: Any = None
 CharLCD: Any = None
 
 try:
-    import adafruit_dht as _adafruit_dht
-    import board as _board
     from gpiozero import Buzzer as _Buzzer
     from gpiozero import Device as _Device
     from gpiozero import LED as _LED
     from gpiozero.pins.lgpio import LGPIOFactory as _LGPIOFactory
     from RPLCD.i2c import CharLCD as _CharLCD
 
-    board = _board
-    adafruit_dht = _adafruit_dht
     LED = _LED
     Buzzer = _Buzzer
     Device = _Device
@@ -58,7 +53,7 @@ except Exception as exc:  # noqa: BLE001 — import Pi absent sous Windows
     _IMPORT_ERROR = exc
     log.debug("Imports matériel indisponibles: %s", exc)
 
-_dht: Any = None
+_dht: Path | None = None
 _led: Any = None
 _buzzer: Any = None
 _lcd: Any = None
@@ -69,7 +64,7 @@ _initialized = False
 def _require_hw() -> None:
     if not _HAS_HW:
         raise RuntimeError(
-            "Matériel Raspberry Pi requis (gpiozero/lgpio, adafruit-dht, RPLCD). "
+            "Matériel Raspberry Pi requis (gpiozero/lgpio, RPLCD et interface DHT11 IIO). "
             f"Import: {_IMPORT_ERROR}"
         )
 
@@ -83,9 +78,12 @@ def init_hardware() -> None:
 
     Device.pin_factory = LGPIOFactory()
 
-    pin = getattr(board, f"D{GPIO_DHT}")
-    # pulseio n'est pas fiable sur Pi 4/5 — bit-bang.
-    _dht = adafruit_dht.DHT11(pin, use_pulseio=False)
+    # Use the kernel DHT11 IIO device configured by dtoverlay=dht11.
+    _dht = Path("/sys/bus/iio/devices/iio:device0")
+    if not (_dht / "in_temp_input").is_file() or not (
+        _dht / "in_humidityrelative_input"
+    ).is_file():
+        raise FileNotFoundError(f"DHT11 IIO device missing: {_dht}")
 
     _alarm_on = False
     try:
@@ -134,11 +132,11 @@ def read_dht11() -> tuple[float, float]:
     last_err: BaseException | None = None
     for attempt in range(1, DHT_RETRIES + 1):
         try:
-            temperature = _dht.temperature
-            humidity = _dht.humidity
-            if temperature is None or humidity is None:
-                raise RuntimeError("DHT11 a renvoyé None (checksum / timing)")
-            return float(temperature), float(humidity)
+            temperature = int((_dht / "in_temp_input").read_text().strip()) / 1000
+            humidity = int(
+                (_dht / "in_humidityrelative_input").read_text().strip()
+            ) / 1000
+            return temperature, humidity
         except Exception as exc:
             last_err = exc
             log.debug("DHT11 essai %s/%s: %s", attempt, DHT_RETRIES, exc)
@@ -228,11 +226,6 @@ def close_hardware() -> None:
         try:
             _lcd.clear()
             _lcd.close()
-        except Exception:
-            pass
-    if _dht is not None:
-        try:
-            _dht.exit()
         except Exception:
             pass
     _dht = None

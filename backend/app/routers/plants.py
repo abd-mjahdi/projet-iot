@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+import threading
+from tempfile import NamedTemporaryFile
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
@@ -11,8 +13,11 @@ from pymysql.cursors import DictCursor
 from ..config import settings
 from ..db import fetch_plant, get_local, to_float, to_iso
 from ..ml_bridge import cache_predictions, predict_for_plant, read_trained_on
+from ..ustreamer import snapshot_jpeg
+from ml.vision_infer import classify_image, load_model
 
 router = APIRouter()
+_vision_model_lock = threading.Lock()
 
 CACHE_MINUTES = 15
 
@@ -380,6 +385,49 @@ def get_alerts(
         }
         for row in rows
     ]
+
+
+@router.post("/plants/{plant_id}/vision/predict")
+def predict_vision_now(plant_id: int) -> dict:
+    """Classify a fresh camera snapshot immediately and store the result."""
+    with get_local() as cur:
+        _require_plant(cur, plant_id)
+
+    jpeg = snapshot_jpeg()
+    if not jpeg:
+        raise HTTPException(status_code=503, detail="camera unavailable")
+
+    try:
+        with NamedTemporaryFile(suffix=".jpg") as image_file:
+            image_file.write(jpeg)
+            image_file.flush()
+            with _vision_model_lock:
+                load_model()
+                result = classify_image(image_file.name)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"vision inference failed: {exc}") from exc
+
+    detected_at = datetime.now()
+    with get_local() as cur:
+        cur.execute(
+            "INSERT INTO vision (plante_id, datee, label, status, confidence) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (
+                plant_id,
+                detected_at,
+                result["label"],
+                result["status"],
+                result.get("confidence"),
+            ),
+        )
+
+    return {
+        "label": result["label"],
+        "status": result["status"],
+        "confidence": result.get("confidence"),
+        "datee": detected_at.isoformat(timespec="seconds"),
+        "healthy": result["status"] == "HEALTHY",
+    }
 
 
 @router.get("/plants/{plant_id}/vision")
